@@ -12,7 +12,7 @@ services:
         value: 3.13.2
       - key: CONCORDIA_GPT_API_KEY
         generateValue: true
-      - key: OPENAI_API_KEY
+      - key: GEMINI_API_KEY
         sync: false
       - key: DEBUG
         value: "false"
