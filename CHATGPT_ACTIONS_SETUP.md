@@ -7,7 +7,7 @@ This fork adds an authenticated asynchronous API for ChatGPT Actions.
 1. Open https://render.com/ and connect your GitHub account.
 2. Create a new Blueprint and select this repository.
 3. Render reads `render.yaml` and builds the frontend and backend.
-4. In the Render service environment, add credentials for the LLM provider you intend to use. The included blueprint provisions `OPENAI_API_KEY` as a secret prompt; add other provider secrets only if needed.
+4. In the Render service environment, add credentials for the LLM provider you intend to use. The included blueprint provisions `GEMINI_API_KEY` as a secret prompt. Use Google AI Studio's Gemini API Free Tier; do not link Cloud Billing or upgrade the project to a paid tier if you want to keep model calls free.
 5. Wait for the deployment to become healthy. The public origin is your Render service URL.
 
 The blueprint generates `CONCORDIA_GPT_API_KEY`. Copy its value from Render's environment settings and keep it private. Never commit it to GitHub or paste it into a normal chat message.
@@ -32,14 +32,14 @@ All simulation endpoints require the `X-API-Key` header. GPT Action runs are cap
 
 ## LLM credentials
 
-The Action API key protects your simulation service. It is separate from the provider key used by Concordia to run agent models. Configure `OPENAI_API_KEY` (or the appropriate provider environment variable) in Render. The Action schema accepts `llm_settings`; do not put provider keys in the Action request. Use the server environment instead.
+The Action API key protects your simulation service. It is separate from the provider key used by Concordia to run agent models. For the zero-cost trial, configure `GEMINI_API_KEY` in Render and set `provider: gemini`, `model_name: gemini-3.5-flash-lite` in the simulation request. This repository's Gemini wrapper uses Google's `google.genai` client and reads `GEMINI_API_KEY` from the server environment. The Action schema accepts `llm_settings`; do not put provider keys in the Action request. Use the server environment instead.
 
 ## Important operational notes
 
 - This is an integration scaffold, not a service already deployed by this repository change.
 - Deploy behind HTTPS and keep the API key private.
 - The original web UI API routes are not all covered by the new GPT-specific API-key dependency. Before exposing the full application publicly, add perimeter authentication or protect the entire service with an identity-aware proxy.
-- The simulation runner writes logs and result files on the server. The blueprint provisions a persistent disk for the logs directory.
-- Start with short, low-cost simulations. LLM calls may take several minutes and incur provider charges.
+- The simulation runner writes logs and result files on the server, but the free Render filesystem is ephemeral: files can be lost when the service sleeps, restarts, or redeploys.
+- Start with short simulations. Gemini's Free Tier has rate limits and availability constraints; when the free quota is exhausted, requests may fail until it resets. Do not enable paid billing if you want to avoid charges.
 - Run records are currently in-memory and are lost on restart/redeploy. Do not rely on them as durable research records; download/export results and retain logs.
 - The integration currently uses one provider setting for both agents and Game Master. Separate Game Master model settings are rejected explicitly rather than silently ignored.
