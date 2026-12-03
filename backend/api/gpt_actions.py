@@ -16,7 +16,7 @@ from backend.services.simulation_runner import run_simulation_simple
 router = APIRouter(prefix="/api/gpt", tags=["chatgpt-actions"])
 _runs: dict[str, dict[str, Any]] = {}
 _run_tasks: dict[str, asyncio.Task] = {}
-_MAX_CONCURRENT_RUNS = 2
+_MAX_CONCURRENT_RUNS = 1  # The upstream runner shares process-global simulation state.
 
 
 async def require_gpt_api_key(x_api_key: str | None = Header(default=None, alias="X-API-Key")):
@@ -41,9 +41,14 @@ async def _execute(run_id: str, request: ExecutionRequest) -> None:
     record["status"] = "running"
     record["started_at"] = datetime.now(timezone.utc).isoformat()
     try:
-        result = await run_simulation_simple(
-            request.config,
-            request.llm_settings,
+        # The upstream runner performs blocking provider and engine work despite
+        # being declared async. Keep it off the FastAPI event loop so status
+        # polling remains responsive while a simulation is running.
+        result = await asyncio.to_thread(
+            lambda: asyncio.run(run_simulation_simple(
+                request.config,
+                request.llm_settings,
+            ))
         )
         record["result"] = result
         record["status"] = "completed"
