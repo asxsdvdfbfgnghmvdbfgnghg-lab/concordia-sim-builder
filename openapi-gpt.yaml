@@ -1,0 +1,82 @@
+openapi: 3.1.0
+info:
+  title: Concordia Simulation Builder - ChatGPT Actions
+  version: 1.0.0
+  description: Start asynchronous multi-agent simulations and retrieve their results.
+servers:
+  - url: https://YOUR_PUBLIC_HOST
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  schemas:
+    ExecutionRequest:
+      type: object
+      required: [config, llm_settings]
+      properties:
+        config:
+          type: object
+          description: Concordia SimulationConfig. Configure premise, max_steps (1-100), engine_type, agents (1-20), game_master, shared_memories and optional measurement settings.
+          additionalProperties: true
+        llm_settings:
+          type: object
+          description: LLMSettings for the agents. Include provider, model_name, and optionally api_key, temperature, max_tokens, embedder_model and provider-specific fields.
+          additionalProperties: true
+        gm_llm_settings:
+          type: [object, "null"]
+          description: Optional separate Game Master LLM settings.
+          additionalProperties: true
+    StartResponse:
+      type: object
+      properties:
+        run_id: { type: string }
+        status: { type: string }
+        status_url: { type: string }
+        message: { type: string }
+paths:
+  /api/gpt/health:
+    get:
+      operationId: checkConcordiaService
+      summary: Check service health
+      responses:
+        "200":
+          description: Service is online
+  /api/gpt/simulations:
+    post:
+      operationId: startConcordiaSimulation
+      summary: Start a multi-agent simulation
+      description: Starts a simulation asynchronously. Use getConcordiaSimulation to poll the run_id until completed, then inspect result.
+      security: [{ ApiKeyAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExecutionRequest" }
+      responses:
+        "200":
+          description: Simulation accepted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StartResponse" }
+        "400": { description: Invalid simulation configuration }
+        "401": { description: Invalid API key }
+        "429": { description: Simulation capacity is busy }
+  /api/gpt/simulations/{run_id}:
+    get:
+      operationId: getConcordiaSimulation
+      summary: Get simulation status and results
+      security: [{ ApiKeyAuth: [] }]
+      parameters:
+        - name: run_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Current status; includes result when completed
+        "401": { description: Invalid API key }
+        "404": { description: Run not found }
+security:
+  - ApiKeyAuth: []
