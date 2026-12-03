@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from backend.models.schemas import ExecutionRequest
 from backend.api.simulations import validate_config
 from backend.services.simulation_runner import run_simulation_simple
+from backend.api.templates import TEMPLATES
 
 router = APIRouter(prefix="/api/gpt", tags=["chatgpt-actions"])
 _runs: dict[str, dict[str, Any]] = {}
@@ -50,7 +51,17 @@ async def _execute(run_id: str, request: ExecutionRequest) -> None:
                 request.llm_settings,
             ))
         )
-        record["result"] = result
+        from bs4 import BeautifulSoup
+        html = result.get("results", "") if isinstance(result, dict) else str(result)
+        narrative = BeautifulSoup(html, "html.parser").get_text(separator="\\n", strip=True)
+        record["result"] = {
+            "completed": result.get("completed", True) if isinstance(result, dict) else True,
+            "cancelled": result.get("cancelled", False) if isinstance(result, dict) else False,
+            "message": result.get("message", "Simulation completed") if isinstance(result, dict) else "Simulation completed",
+            "log_filename": result.get("log_filename") if isinstance(result, dict) else None,
+            "narrative": narrative[:18000],
+            "truncated": len(narrative) > 18000,
+        }
         record["status"] = "completed"
     except asyncio.CancelledError:
         record["status"] = "cancelled"
@@ -62,6 +73,29 @@ async def _execute(run_id: str, request: ExecutionRequest) -> None:
     finally:
         record["finished_at"] = datetime.now(timezone.utc).isoformat()
         _run_tasks.pop(run_id, None)
+
+
+@router.get(
+    "/templates",
+    dependencies=[Depends(require_gpt_api_key)],
+    summary="List available simulation templates",
+)
+async def list_templates():
+    """Return concise template metadata to help GPT select a valid scenario scaffold."""
+    return {
+        "templates": [
+            {
+                "id": slug,
+                "name": template.get("name", slug),
+                "description": template.get("description", ""),
+                "prefab_type": template.get("prefab_type", ""),
+                "agent_count": len(template.get("config", {}).get("agents", [])),
+                "max_steps": template.get("config", {}).get("max_steps", 0),
+                "premise": template.get("config", {}).get("premise", "")[:1200],
+            }
+            for slug, template in TEMPLATES.items()
+        ]
+    }
 
 
 @router.post(
