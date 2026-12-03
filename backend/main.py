@@ -25,7 +25,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 
-from backend.api import simulations
+from backend.api import simulations, gpt_actions
 
 
 @asynccontextmanager
@@ -57,6 +57,7 @@ app.add_middleware(
 
 # Include routers
 app.include_router(simulations.router)
+app.include_router(gpt_actions.router)
 
 
 @app.get("/")
@@ -76,14 +77,6 @@ async def health_check():
     return {"status": "healthy"}
 
 
-@app.post("/api/server/shutdown")
-async def shutdown_server():
-    """Kill all processes on our port, then exit."""
-    subprocess.Popen(
-        ['sh', '-c', 'sleep 0.3 && kill -9 $(lsof -ti :8000) 2>/dev/null'],
-        start_new_session=True,
-    )
-    return {"status": "shutting_down"}
 
 
 # Serve frontend static files — assets sub-directory mounted explicitly so the
