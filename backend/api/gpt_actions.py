@@ -2,6 +2,7 @@
 import asyncio
 import secrets
 import uuid
+import os
 from datetime import datetime, timezone
 from typing import Any
 
@@ -20,7 +21,7 @@ _MAX_CONCURRENT_RUNS = 2
 
 async def require_gpt_api_key(x_api_key: str | None = Header(default=None, alias="X-API-Key")):
     """Require a separately configured secret for all GPT Action endpoints."""
-    expected = __import__("os")..getenv("CONCORDIA_GPT_API_KEY", "")
+    expected = os.getenv("CONCORDIA_GPT_API_KEY", "")
     if not expected:
         raise HTTPException(status_code=503, detail="GPT Actions API is not configured")
     if not x_api_key or not secrets.compare_digest(x_api_key, expected):
@@ -73,6 +74,9 @@ async def start_simulation(request: ExecutionRequest):
     active = sum(1 for r in _runs.values() if r["status"] in {"queued", "running"})
     if active >= _MAX_CONCURRENT_RUNS:
         raise HTTPException(status_code=429, detail="Simulation capacity is busy; retry after an active run finishes.")
+
+    if request.gm_llm_settings is not None:
+        raise HTTPException(status_code=400, detail="Separate Game Master LLM settings are not supported by this GPT endpoint yet; use llm_settings for all agents and the Game Master.")
 
     validation = await validate_config(request.config)
     if not validation.valid:
