@@ -98,6 +98,25 @@ async def list_templates():
     }
 
 
+@router.get(
+    "/templates/{template_id}",
+    dependencies=[Depends(require_gpt_api_key)],
+    summary="Get a complete simulation template configuration",
+)
+async def get_template(template_id: str):
+    """Return a deep copy of a known template configuration for customization."""
+    import copy
+    template = TEMPLATES.get(template_id)
+    if template is None:
+        raise HTTPException(status_code=404, detail="Unknown template id. Call GET /api/gpt/templates first.")
+    return {
+        "id": template_id,
+        "name": template.get("name", template_id),
+        "description": template.get("description", ""),
+        "config": copy.deepcopy(template.get("config", {})),
+    }
+
+
 @router.post(
     "/simulations",
     response_model=StartSimulationResponse,
