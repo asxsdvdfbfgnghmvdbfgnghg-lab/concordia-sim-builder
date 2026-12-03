@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: concordia-sim-builder
+    runtime: python
+    plan: starter
+    region: singapore
+    buildCommand: pip install -r requirements.txt && cd frontend && npm ci && npm run build
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/gpt/health
+    disk:
+      name: concordia-data
+      mountPath: /opt/render/project/src/logs
+      sizeGB: 5
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.2
+      - key: CONCORDIA_GPT_API_KEY
+        generateValue: true
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: DEBUG
+        value: "false"

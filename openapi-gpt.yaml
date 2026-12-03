@@ -1,0 +1,131 @@
+openapi: 3.1.0
+info:
+  title: Concordia Simulation Builder - ChatGPT Actions
+  version: 1.0.0
+  description: Start asynchronous multi-agent simulations and retrieve their results.
+servers:
+  - url: https://YOUR_PUBLIC_HOST
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  schemas:
+    ExecutionRequest:
+      type: object
+      required: [config, llm_settings]
+      properties:
+        config:
+          type: object
+          required: [premise, agents, game_master]
+          description: Full Concordia SimulationConfig. Prefer getConcordiaTemplate first, then customize its config. Use 1-20 agents and max_steps 1-100.
+          properties:
+            premise: { type: string }
+            max_steps: { type: integer, minimum: 1, maximum: 100, default: 10 }
+            engine_type: { type: string, enum: [sequential, simultaneous, asynchronous, step_controller, interview, survey] }
+            agents:
+              type: array
+              minItems: 1
+              maxItems: 20
+              items:
+                type: object
+                required: [id, name, prefab]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+                  prefab: { type: string }
+                  goal: { type: string }
+                  memories: { type: array, items: { type: string } }
+                  components: { type: object, additionalProperties: true }
+                additionalProperties: true
+            game_master: { type: object, additionalProperties: true }
+            shared_memories: { type: array, items: { type: string } }
+            player_specific_context: { type: object, additionalProperties: { type: string } }
+            player_specific_memories: { type: object, additionalProperties: { type: array, items: { type: string } } }
+            checkpoint_interval: { type: integer, minimum: 1, maximum: 100 }
+            available_actions: { type: array, items: { type: object, additionalProperties: true } }
+            clock: { type: object, additionalProperties: true }
+          additionalProperties: true
+        llm_settings:
+          type: object
+          required: [provider, model_name]
+          description: Provider credentials must be configured as environment secrets on the simulation server. Do not send provider API keys in Action requests.
+          properties:
+            provider: { type: string, enum: [openai, azure, azure2, deepseek, gemini, anthropic, ollama, ollama_remote, glm] }
+            model_name: { type: string }
+            embedder_model: { type: string, default: all-MiniLM-L6-v2 }
+            temperature: { type: number, minimum: 0, maximum: 2, default: 0.5 }
+            max_tokens: { type: integer, minimum: 1, maximum: 65536, default: 16384 }
+            request_timeout: { type: integer, minimum: 10, maximum: 600, default: 300 }
+          additionalProperties: false
+    StartResponse:
+      type: object
+      properties:
+        run_id: { type: string }
+        status: { type: string }
+        status_url: { type: string }
+        message: { type: string }
+paths:
+  /api/gpt/health:
+    get:
+      operationId: checkConcordiaService
+      summary: Check service health
+      responses:
+        "200":
+          description: Service is online
+  /api/gpt/templates:
+    get:
+      operationId: listConcordiaTemplates
+      summary: List available scenario templates
+      security: [{ ApiKeyAuth: [] }]
+      responses:
+        "200": { description: Available templates and descriptions }
+  /api/gpt/templates/{template_id}:
+    get:
+      operationId: getConcordiaTemplate
+      summary: Get a complete template configuration to customize
+      security: [{ ApiKeyAuth: [] }]
+      parameters:
+        - name: template_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Template metadata and complete editable simulation config }
+        "404": { description: Unknown template }
+  /api/gpt/simulations:
+    post:
+      operationId: startConcordiaSimulation
+      summary: Start a multi-agent simulation
+      description: Starts a simulation asynchronously. Use getConcordiaSimulation to poll the run_id until completed, then inspect result.
+      security: [{ ApiKeyAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExecutionRequest" }
+      responses:
+        "200":
+          description: Simulation accepted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StartResponse" }
+        "400": { description: Invalid simulation configuration }
+        "401": { description: Invalid API key }
+        "429": { description: Simulation capacity is busy }
+  /api/gpt/simulations/{run_id}:
+    get:
+      operationId: getConcordiaSimulation
+      summary: Get simulation status and results
+      security: [{ ApiKeyAuth: [] }]
+      parameters:
+        - name: run_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Current status; includes result when completed
+        "401": { description: Invalid API key }
+        "404": { description: Run not found }
