@@ -78,5 +78,3 @@ paths:
           description: Current status; includes result when completed
         "401": { description: Invalid API key }
         "404": { description: Run not found }
-security:
-  - ApiKeyAuth: []
