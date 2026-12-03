@@ -49,12 +49,16 @@ components:
           additionalProperties: true
         llm_settings:
           type: object
-          description: LLMSettings for the agents. Include provider, model_name, and optionally api_key, temperature, max_tokens, embedder_model and provider-specific fields.
-          additionalProperties: true
-        gm_llm_settings:
-          type: [object, "null"]
-          description: Optional separate Game Master LLM settings.
-          additionalProperties: true
+          required: [provider, model_name]
+          description: Provider credentials must be configured as environment secrets on the simulation server. Do not send provider API keys in Action requests.
+          properties:
+            provider: { type: string, enum: [openai, azure, azure2, deepseek, gemini, anthropic, ollama, ollama_remote, glm] }
+            model_name: { type: string }
+            embedder_model: { type: string, default: all-MiniLM-L6-v2 }
+            temperature: { type: number, minimum: 0, maximum: 2, default: 0.5 }
+            max_tokens: { type: integer, minimum: 1, maximum: 65536, default: 16384 }
+            request_timeout: { type: integer, minimum: 10, maximum: 600, default: 300 }
+          additionalProperties: false
     StartResponse:
       type: object
       properties:
@@ -70,6 +74,13 @@ paths:
       responses:
         "200":
           description: Service is online
+  /api/gpt/templates:
+    get:
+      operationId: listConcordiaTemplates
+      summary: List available scenario templates
+      security: [{ ApiKeyAuth: [] }]
+      responses:
+        "200": { description: Available templates and descriptions }
   /api/gpt/templates/{template_id}:
     get:
       operationId: getConcordiaTemplate
